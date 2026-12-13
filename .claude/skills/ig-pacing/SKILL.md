@@ -1,27 +1,13 @@
 ---
 name: ig-pacing
-description: "Pacing: a report of where nothing changes on screen, and zoom punches placed by hand on the words they serve. Use for: pacing, this feels boring, add zoom, push in, punch in, it drags, retention, energy."
+description: Smooth abrupt zooms, correct drifting framing, and time emphasis to a speaker across cuts.
 ---
 
-# ig-pacing — node 07
+# Pacing
 
-```bash
-python workflows/pacing-audit.py projects/<job>                    # report: stretches with nothing changing
-python workflows/pacing-audit.py projects/<job> --zoom-at 4.85,20.1  # a punch on the clip spanning each time
-python workflows/pacing-audit.py projects/<job> --zoom-out-open 35   # open 35 % punched in, ease out on the first word
-python workflows/pacing-audit.py projects/<job> --clear-zooms        # remove every punch
-./run.sh projects/<job> --from pacing
-```
+Read the camera section of `docs/EDITING.md`. Review the source in motion with sound and mark where the viewer should notice a change.
 
-Nothing is added automatically. The report is information: a long static stretch is a question for the edit (is the
-line dragging? would a cut, a graphic, or a punch help?), not a quota to fill.
-
-## Zooms
-
-Use them the way `samples/STYLE.md` says the samples do — how often, how much, how fast. If the samples barely punch
-in, neither do you. A punch lands on a word that carries the line, snaps in around the face (`pacing.zoom_pct` over
-`pacing.zoom_dur_s`), and holds until the next cut. Watch each one in the final; if it reads as a camera lurch rather
-than emphasis, remove it.
-
-The base camera is fixed for the whole video (`framing.scale`, `framing.face_y` in the look's `numbers.json`): one
-crop on the median face, so jump cuts change only the pose.
+- Use track for a single visible speaking face. Use locked for an intentionally composed shot, a screen recording or an unreliable subject match. Check the 9:16 center crop before accepting locked. For an off-axis speaker who leaves the crop, reframe the source or choose a better take.
+- Start with no emphasis. Pick only major reveals or a final payoff. Put their timeline peak frames in emphasis, at least five seconds apart. Avoid a second cue where a panel change already carries the moment. Leave enough lead for a slow push. The renderer owns the easing and keeps the lens moving continuously over cuts.
+- Run `python vibe.py check JOB`. After rendering read review.json, including tracking coverage, shot eyeline span, zoom step and warnings. Replay hard cuts, the lead-in and release around each peak, nods and the first and last second. Inspect eye height, headroom, mouth clearance and unwanted lateral slides.
+- If movement distracts, remove the least justified peak. A framing warning calls for rechecking source and crop. Never chase the speaker with manual per-frame fixes or hide an awkward speech cut with a snap zoom.

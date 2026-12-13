@@ -1,4 +1,9 @@
-# LANES.md — step × lane
+# Portable and classic lanes
+
+For a vertical speaking reel start with [vibe.py](docs/EDITING.md). It uses the classic transcript, cut and preview stages, then renders directly from vibe.json. The table below applies to classic run.sh projects.
+
+## Classic workflow
+
 
 The preset says WHAT, the lane says HOW. Adding an app changes no preset. Every cell points at the
 script that does the step; a ⛔ cell is not a blocked step — do it by hand from the preset's numbers

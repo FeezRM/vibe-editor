@@ -71,7 +71,7 @@ was never started. `lanes/premiere/bridge.mjs` exits 2 with the checklist; `run.
 the ffmpeg lane. Premiere-lane scripts are ⚠️ unvalidated here (see `LANES.md`).
 
 ## fixture-caveat
-`this summer.mp4` (the regression fixture) is Faiz's own hand-edited reel with burnt-in lowercase
+The local regression fixture is a hand-edited reel with burnt-in lowercase
 captions and B-roll. It exercises every node, but the final composite shows both caption layers.
 A raw take with no burnt-in text is the right fixture; the pipeline is unchanged by the swap.
 

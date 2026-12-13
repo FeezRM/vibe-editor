@@ -1,112 +1,65 @@
-<div align="center">
+# vibe-editor
 
-# Vibe Editor
+Turn a speaking take into a 1080 × 1920 reel. The editor chooses the takes, proof and timing. A local renderer reads one versioned plan for the camera, captions, examples and sound. Use Claude Code, Codex, another agent, or edit the JSON directly.
 
-**One prompt, one raw file, one postable vertical reel.**
+## Try it without footage
 
-An agent-driven short-form editor that runs as a pipeline of files, not a conversation with a
-timeline. [WhisperX](https://github.com/m-bain/whisperX) cuts, [HyperFrames](https://github.com/heygen-com/hyperframes)
-draws, ffmpeg assembles and verifies, and [Adobe Premiere Pro over MCP](https://github.com/hetpatel-11/adobe_premiere_pro_mcp)
-gets the same edit as trimmable clips when you want to refine by hand.
+Start in the repository root with Python 3.11 and FFmpeg plus FFprobe on PATH. FFmpeg must include libx264. Create the environment using one of these commands.
 
-![Node](https://img.shields.io/badge/node-22%2B-339933?style=flat-square&logo=node.js&logoColor=white)
-![macOS](https://img.shields.io/badge/macOS-tested-000000?style=flat-square&logo=apple&logoColor=white)
-![Premiere Pro](https://img.shields.io/badge/Premiere%20Pro-optional-9999FF?style=flat-square&logo=adobepremierepro&logoColor=white)
-![License](https://img.shields.io/badge/license-GPL--3.0-blue?style=flat-square)
+**PowerShell**
 
-</div>
-
----
-
-## How it works
-
-```
-raw.mp4 ─▶ 01 intake ─▶ 02 transcript ─▶ 03 rough cut ─▶ 04 captions ─▶ 05 graphics ─▶ 06 audio ─▶ 07 pacing ─▶ 08 export
-             RUN.md      WhisperX         cuts.json       captions.json  graphics-plan   LUFS + SFX   zoom punches  final.mp4
-                         words.json       (the EDL)       alpha .mov     compositions   from graphics  hand-placed   + contact sheet
+```powershell
+py -3.11 -m venv .venv-whisperx
+.\.venv-whisperx\Scripts\Activate.ps1
 ```
 
-The scripts do the mechanical work — transcription, silence and edge cutting, caption timing, loudness, rendering,
-export — and every one reads a file and writes a file. The **editing decisions** are the agent's: which takes stay,
-what (if anything) goes on screen, where, how it moves, where a zoom lands. It makes them against a set of reference
-reels you choose (`samples/`), studied into `samples/STYLE.md`, and checks its work by watching the result.
+**macOS or Linux**
 
-## Quick start
-
-```bash
-git clone https://github.com/FeezRM/vibe-editor.git && cd vibe-editor
-./scripts/setup-macos.sh                                   # engines into vendor/, brand scaffold, doctor
-uv venv --python 3.11 .venv-whisperx && uv pip install --python .venv-whisperx/bin/python whisperx
-node scripts/brand.mjs init                                # your handle, colours, fonts → brand/
+```sh
+python3.11 -m venv .venv-whisperx
+source .venv-whisperx/bin/activate
 ```
 
-Then one video:
+**Then on either platform**
 
-```bash
-python workflows/new-job.py ~/Downloads/take.mp4 --slug my-reel --brief "Edit this end to end. Keep my exact words."
-./run.sh projects/my-reel
-open projects/my-reel/review/final-sheet.png              # 12 frames of the result
-open projects/my-reel/outputs/my-reel.final.mp4           # also copied to ~/Downloads
+```sh
+python -m pip install -r requirements.txt
+python vibe.py doctor
+python vibe.py demo
 ```
 
-Run alone, `./run.sh` gives a clean cut with captions and no graphics. With the agent (the `ig-reel` skill) it
-stops after the rough cut to choose the takes from `review/takes.md`, and after captions to plan and write the
-graphics for this video, then finishes the run.
+The demo creates `projects/vibe-demo/vibe.json`, a moving test pattern with a synthetic tone, and [a four-second export](projects/vibe-demo/variants/demo/vibe-demo.demo.mp4). A second run needs a new location, e.g. `python vibe.py demo projects/another-demo`. All programme files stay local. The synthetic test needs no downloads after installation.
 
-Timing on a 42 s vertical source (M2 Pro, models cached): about six minutes end to end.
+## Edit a speaking take
 
-## What you get
-
-- **A rough cut as data.** `cuts.json` lists every kept range and every removal with a reason; `review/takes.md`
-  shows the whole raw with every cut word bracketed, so the takes are chosen by reading, not by a rule.
-- **Word-accurate captions** from WhisperX forced alignment on the cut's own audio: hard cuts, one line.
-- **Graphics written for each video.** HyperFrames compositions the agent authors per beat, rendered to alpha
-  `.mov`. Four neutral presets (`app-mock`, `receipt`, `thumb-wall`, `comment`) are there to reuse when they fit.
-- **Measured audio.** Voice to −16 LUFS by measurement, SFX where the plan asks for them, music only when you
-  name a track.
-- **A verified export.** Duration equals the EDL, zero dead air, loudness in range, file on disk and
-  newer than the run, or it is not called done.
-
-## Premiere Pro
-
-`./run.sh projects/my-reel --lane premiere` additionally replays the EDL onto a `<job>__CUT` sequence
-as trimmable clips and reads every clip back. Start the bridge first: open a project → *Window →
-Extensions → MCP Bridge (CEP)* → Temp Directory as printed by the installer → *Start Bridge*. If the
-bridge is down the run continues on the ffmpeg lane and says so. `LANES.md` is the honest step × lane
-matrix of what is scripted, manual, unvalidated, or a gap.
-
-## Make it yours
-
-- `brand/brand.json` + `brand/BRAND.md` → `node scripts/brand.mjs build` (colours, fonts, handle, voice).
-- `samples/` — the reels the edit should look like; `samples/STYLE.md` is what the agent learned from them.
-- `presets/vertical/default/numbers.json` — caption geometry, cut thresholds, loudness, export.
-- `presets/vertical/default/transcript-corrections.json` — your product names and how they are spelled.
-- `presets/vertical/default/sfx/` — drop in your own pack (same file names).
-`tests/regress.sh` re-renders the kept presets against their goldens and re-derives a fixture's EDL and caption
-grouping.
-
-## Layout
-
-```
-run.sh · finalize.sh          the one-shot entry and the export
-workflows/                    the nodes and gates (Python, argument-driven)
-lanes/ffmpeg/  lanes/premiere/ how each app replays the same files
-presets/vertical/default/     numbers.json, captions.md, sfx, fonts
-presets/graphics/<name>/      four reusable presets
-samples/                      your reference reels + STYLE.md (what good looks like)
-.claude/skills/               one short skill per node — maps that point at the scripts above
-docs/lab-notes-archive.md     the technical war stories behind the locks
-projects/<job>/               gitignored: RUN.md + every intermediate file of a job
+```sh
+python -m pip install -r requirements-transcribe.txt
+python vibe.py doctor --fetch-model
+python -X utf8 workflows/new-job.py "input.mov" --slug first-reel
+python vibe.py prepare projects/first-reel --rough-only
 ```
 
-`CLAUDE.md` is the agent's map.
+The camera uses [OpenCV YuNet](https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet). The download is checksum-verified. English speech recognition runs locally on CPU with WhisperX and faster-whisper. Allow time, disk space and internet for first-use model downloads. For a hand-authored plan, only tracking needs the detector. The included [TikTok Sans face](presets/vertical/default/fonts/OFL-TikTokSans.txt) avoids machine-specific font lookup.
 
-## Requirements
+Read the proposed takes in `review/takes.md`, listen to the source and save necessary edits in the job. Continue with the [editing guide](docs/EDITING.md).
 
-macOS (tested) or Windows · Node 22+ · Python 3.11 (for WhisperX) and 3.13 (nodes) with `opencv-python`,
-`numpy`, `jinja2` · ffmpeg 6+ · `uv` · `jq` · Adobe Premiere Pro 2020+ (optional).
+```sh
+python vibe.py prepare projects/first-reel
+# Review cut-script.md and edit projects/first-reel/vibe.json here.
+python vibe.py check projects/first-reel
+python vibe.py render projects/first-reel --name v1
+```
 
-## Built on
+Each successful render creates a movie, exact plan and review report under `projects/first-reel/variants/v1/`. Watch the result with sound. For revisions keep the prior version and choose a new name. A previously reviewed `cuts.json` and `captions.json` can be imported with `python vibe.py plan projects/first-reel`.
 
-[WhisperX](https://github.com/m-bain/whisperX) · [HyperFrames](https://github.com/heygen-com/hyperframes) ·
-[Adobe Premiere Pro MCP](https://github.com/hetpatel-11/adobe_premiere_pro_mcp) · [Claude Video](https://github.com/bradautomates/claude-video) · GSAP · ffmpeg · OpenCV
+## Give this to Sonnet or another editor
+
+> Read docs/EDITING.md and ig-reel. Edit projects/first-reel using the portable workflow. Review the takes, use local evidence on the spoken cues, keep one typeface and a stationary panel, and reserve gentle pushes for key reveals. Render a fresh variant, inspect the report, play the actual movie with audio if possible, and provide the file and any limitations.
+
+[Claude instructions](CLAUDE.md) and [other agent instructions](AGENTS.md) use the same eight skills. Saving the same plan and assets locks the timing and layout. Different editors can still pick different takes or visuals. Keep a private copy of the working project including the input media. A JSON snapshot alone cannot restore missing files.
+
+## Other workflows and maintenance
+
+The [classic lanes](LANES.md) remain available through `run.sh` for legacy compositions, HyperFrames and Premiere. Those use separate dependencies and settings. The portable workflow does not require a brand scaffold, npm, Adobe or a sample reel library. It targets a single speaking subject in portrait, SDR, with English speech for automatic transcription.
+
+See [what changed and how to test](docs/CHANGES.md). Keep original footage, local corrections, credentials, model weights, licensed fonts and exports outside the tracked tree. Share the tool separately from your jobs.

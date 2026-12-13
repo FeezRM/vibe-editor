@@ -1,30 +1,13 @@
 ---
 name: ig-sound
-description: "Measured voice level, SFX derived from the placed graphics, optional music bed. Use for: add music, sound effects, sfx, duck the music, mix the audio, audio levels, the audio feels flat."
+description: Build, retain or check reel dialogue, music ducking, accent effects, audio sync and loudness.
 ---
 
-# ig-sound — node 06
+# Sound
 
-```bash
-python workflows/voice-gain.py projects/<job>   # measure the spine → audio/voice-gain.json (gain to −16 LUFS, limiter at −1.5 dBTP)
-python workflows/sfx-plan.py projects/<job>     # graphics-plan sfx → sfx-plan.json (density-capped)
-python lanes/ffmpeg/assemble.py projects/<job> --stage audio
-```
+Read the sound section of `docs/EDITING.md`. Always listen to the cut before adding sound.
 
-Numbers: `presets/vertical/default/numbers.json` → `audio`. Verb → file: `presets/vertical/default/sfx.json`;
-the files are the creator's pack in `assets/sfx/`. `presets/vertical/default/sfx/` holds only a README
-today, so `sfx-plan` resolves 0 hits and the reel ships silent under its graphics (9077, 2026-09-28).
-Check `sfx-plan: N hits` in the run output; with 0 and a plan that asked for sound, tell the creator. Supplying or
-generating the pack is theirs to approve. Use sound the way the samples do (`samples/STYLE.md` → sound).
-
-## Rules that are files, not prose
-
-- Voice wins: measured, never a fixed number. Re-run after any re-replay.
-- SFX mark visual events, never words: a graphic's `sfx` (entrance) and `sfx_events` (one per `reveal_at`) in
-  `graphics-plan.json`; the four kept presets have a default verb. A graphic moved later means re-running it.
-- Music is opt-in: only when the brief names a track that exists in `projects/<job>/audio/`. Bed at
-  −18 dB, −30 dB under the opening until the first graphic lands, 2 s tail. Never generated silently.
-
-## Override
-
-Per graphic, `"sfx": "ding"` (or `""` for none) in `graphics-plan.json` beats a preset's default verb.
+- Preserve an approved, matching AAC mix for picture-only changes via audio.mix. Check every join and the ending for drift. A changed cut usually requires rebuilding the mix.
+- With no supplied music, use the built-in dialogue path. For a licensed bed place it under JOB/audio and set audio.music. Spot effects only on motivated events, e.g. `{"music":"audio/bed.wav","effects":[{"frame":52,"file":"audio/click.wav"}]}`. Enter this object as audio in vibe.json. Never point at a global library or assume a machine-specific file exists.
+- Check the source at the edit boundaries for breaths, doubled words and clicks. Ensure the opening line is clear and effect tails do not distract from the next line. Listen at low volume as well.
+- Run `python vibe.py check JOB` and review the rendered movie. Read lufs, true_peak and audio_offsets_ms in the variant review.json. Resolve full-scale peaks, wrong mixes or sync failures at the source. If the bed fights the speech, remove it or prepare a better aligned mix. Record what was heard and any unverified audio.

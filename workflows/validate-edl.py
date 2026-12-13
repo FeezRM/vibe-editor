@@ -21,8 +21,12 @@ for i, k in enumerate(cuts["keep"]):
     # a short piece that continues the same take within cut.tuck_max_s on either side (a pause or long closure cut out
     # by rough-cut 7c) shows the same pose a few frames on — it does not flash like a sliver from another moment
     tm = cfg.get("tuck_max_s", 0.3)
-    tuck = (i > 0 and 0 <= k["in"] - cuts["keep"][i - 1]["out"] <= tm) or            (i + 1 < len(cuts["keep"]) and 0 <= cuts["keep"][i + 1]["in"] - k["out"] <= tm)
-    if (k["out"] - k["in"]) * fps < cfg["min_sliver_frames"] and not tuck:
+    tuck = ((i > 0 and 0 <= k["in"] - cuts["keep"][i - 1]["out"] <= tm) or
+            (i + 1 < len(cuts["keep"]) and 0 <= cuts["keep"][i + 1]["in"] - k["out"] <= tm))
+    if (k["out"] - k["in"]) * fps < .99:
+        errs.append(f"clip {i} shorter than one frame")
+    # clips are quantised to whole frames and stored to 4 decimals, so an 8-frame clip reads 7.999 frames
+    if (k["out"] - k["in"]) * fps < cfg["min_sliver_frames"] - 0.01 and not tuck:
         errs.append(f"clip {i} is a sliver ({(k['out']-k['in'])*fps:.1f} frames)")
     prev = k["out"]
 kept = sum(k["out"] - k["in"] for k in cuts["keep"])

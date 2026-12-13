@@ -1,50 +1,13 @@
 ---
 name: ig-captions
-description: "Captions from word timestamps on the cut's own audio: grouping, timing, the look (matched to the samples), accents the editor picks, muted where a graphic carries its own words. Use for: add captions, subtitles, caption timing, caption style, sync the captions, emphasise a word."
+description: Create and repair word-synced reel captions, including font changes, off-center copy, line breaks and emphasis.
 ---
 
-# ig-captions — node 04
+# Captions
 
-```bash
-python workflows/transcribe.py projects/<job> --spine   # preview/spine.mp4 → transcript/spine-words.json (timeline time)
-python workflows/plan-captions.py projects/<job>         # spine words → captions.json (raw words.json + EDL remap only as fallback)
-python workflows/build-captions.py projects/<job>        # → compositions/captions.html → renders/captions*.mov
-```
+Read the plan section in `docs/EDITING.md`. Compare transcript/spine-words.json with the actual cut. Input words use timeline seconds. Output cues in vibe.json are [first frame, text, accent boolean].
 
-`run.sh` runs all three. **Captions come from the cut's own audio, not the raw's.** On a multi-take raw,
-WhisperX aligns words to the wrong take, and the remap through the EDL drops or shifts every word near
-a cut. On 9077 that dropped "This video" and "and the final result is", so the next caption ran 1 s
-early. The creator saw it as "not in sync, some missing". The spine transcript is re-made whenever the
-spine is newer. To check sync, transcribe the spine and diff its words against `captions.json`; never
-judge sync from the raw transcript.
-
-Groups never overlap (a caption ends where the next begins: hard cuts), and a sentence's last word
-stays with its own sentence (no "skill. Then I record").
-
-`captions.json` is the document you edit: `groups[].text / words / accent / hook`. The builder reads
-it, applies `caption_mute_windows` from `graphics-plan.json` by **dropping** groups (never opacity —
-the glow would draw), and fails if a group does not start within one frame of its first word.
-
-## The look
-
-The default is in `presets/vertical/default/numbers.json` → `captions` (see `captions.md`); a look under
-`presets/vertical/<name>/` overrides it. Match the samples (`samples/STYLE.md` → captions): if they differ from the
-default, make or pick a look rather than living with the default.
-
-## Emphasis
-
-No word is accented by default. Emphasis goes in `captions.overrides.json` (it survives re-runs; hand edits to
-`captions.json` are lost when anything upstream re-runs):
-
-- `{"keywords": {"profile picture": "cyan"}}` — every caption group that says the phrase is set whole in the accent
-  face (caps italic in the `samples` look) in that colour. This is how the samples emphasise: the hook words, the
-  feature name, the CTA word. Classes: `ink`, `bad`, `good`, `hot`, `cyan`, `magenta`, `em`.
-- `{"accents": {"not": "bad"}}` — one word inside an otherwise plain line ("does NOT").
-
-Look options a look's `numbers.json` can set: `case: natural` (lowercase, names keep their capitals), `strip_punct`
-(characters dropped from captions, e.g. `".,"`), `accent_case` (`uppercase` for the accent face).
-
-## Verify
-
-`workflows/measure.py <preview/captions.mp4> t1,t2,t3` reports cap height and width at 1080×1920;
-`run.sh` prints it. Look at `review/` composites, not at the caption composition alone.
+- Fix a genuine ASR spelling in captions.overrides.json with respell. Put phrases that should stand alone in lines. Example `{"respell":{"bee roll":"B-roll"},"lines":["B-roll"],"accents":{"B-roll":"hot"}}`. Run `python workflows/plan-captions.py JOB` then `python vibe.py plan JOB` and reconcile the draft. For a manual plan edit the cue list directly.
+- Start on the spoken beat. Prefer short, complete thought units. Preserve names, articles with their nouns, amounts and negation. Use an empty string for a real gap. Highlight a few meaning-bearing phrases in lemon. No alternating rainbow, per-word bounce, or separate hook font.
+- Use one font and size for the whole programme, including frame zero. If a line overflows, split at a real word onset. For a single long word, use a faithful shorter spelling or choose one smaller global size and recheck all lines.
+- Run `python vibe.py check JOB`. Verify the first line, descenders, longest line and every handoff in motion. If a caption covers the mouth, repair framing or choose a different take. Never nudge an individual caption.

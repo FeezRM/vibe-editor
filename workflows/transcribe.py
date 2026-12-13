@@ -275,7 +275,9 @@ clamped += clamp_overlong(words, wav)
 
 # corrections: the ONLY place the transcript is edited. Whole-phrase, case-insensitive. Grammar is never touched.
 corr_path = preset_file(job.state.get("preset", "vertical/default"), "transcript-corrections.json")
-corrections = json.loads(corr_path.read_text()) if corr_path.exists() else {}
+corrections = json.loads(corr_path.read_text(encoding="utf-8")) if corr_path.exists() else {}
+if job.p("transcript-corrections.json").exists():
+    corrections.update(job.read_json("transcript-corrections.json"))
 applied = []
 if corrections:
     lower = [w["w"].lower() for w in words]

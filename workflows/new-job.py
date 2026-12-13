@@ -5,6 +5,7 @@ Usage: python workflows/new-job.py <source-file> --slug <slug> [--brief "..."] [
  [--preset vertical/default]
 """
 import argparse
+import re
 import shutil
 import sys
 from pathlib import Path
@@ -21,6 +22,8 @@ ap.add_argument("--preset", default="vertical/default")
 ap.add_argument("--music", default=None, help="optional music file to copy into audio/")
 ap.add_argument("--force", action="store_true")
 a = ap.parse_args()
+if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}", a.slug):
+    die("Use a simple project slug with letters, digits, underscores or hyphens.")
 
 src = Path(a.source).expanduser().resolve()
 if not src.exists():
@@ -61,5 +64,5 @@ state = {
     "gates": {},
 }
 body = f"## Brief\n{a.brief}\n\n## Notes\n- intake: copied {src.name} ({info['width']}x{info['height']} @ {info['fps']:.2f}fps, {info['duration']:.1f}s) → raw/\n"
-(job / "RUN.md").write_text("---\n" + _dump_front(state) + "\n---\n" + body)
+(job / "RUN.md").write_text("---\n" + _dump_front(state) + "\n---\n" + body, encoding="utf-8")
 print(f"job ready: {job}\n  format={fmt} duration={info['duration']:.1f}s lane={a.lane}")

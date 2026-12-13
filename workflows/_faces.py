@@ -1,13 +1,10 @@
 """One face detector for every node. OpenCV 4 ships the Haar cascade; OpenCV 5 dropped it and ships YuNet
-(FaceDetectorYN) instead, whose ~230 KB model is fetched once into vendor/models/ (gitignored)."""
+(FaceDetectorYN) instead, with the same verified weights as the portable camera."""
 import subprocess
 from pathlib import Path
 
 import cv2
 import numpy as np
-
-YUNET_URL = "https://github.com/opencv/opencv_zoo/raw/main/models/face_detection_yunet_2023mar.onnx"
-
 
 class FaceFinder:
     def __init__(self, w: int, h: int):
@@ -17,12 +14,8 @@ class FaceFinder:
         if hasattr(cv2, "CascadeClassifier") and hasattr(cv2, "data"):
             self.casc = cv2.CascadeClassifier(cv2.data.haarcascades + "haarcascade_frontalface_default.xml")
         else:
-            model = Path(__file__).resolve().parent.parent / "vendor" / "models" / "face_detection_yunet_2023mar.onnx"
-            if not model.exists():
-                import urllib.request
-                model.parent.mkdir(parents=True, exist_ok=True)
-                urllib.request.urlretrieve(YUNET_URL, model)
-            self.yunet = cv2.FaceDetectorYN.create(str(model), "", (w, h), 0.7, 0.3, 5000)
+            from _motion import detector
+            self.yunet = detector()
 
     def frame(self, video: Path, t: float):
         r = subprocess.run(["ffmpeg", "-loglevel", "error", "-ss", f"{t:.3f}", "-i", str(video), "-frames:v", "1",

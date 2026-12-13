@@ -109,3 +109,24 @@ desktop.ini
 .venv-whisperx/
 projects/_preset-test/
 __pycache__/
+
+# Private jobs, generated comparisons, weights and per-machine settings
+/outputs/
+/head[0-9]*.*
+/IMG_*
+/*.png
+/*.jpeg
+/*.jpg
+/.venv*/
+*.onnx
+*.vibeproj
+*.log
+*.MOV
+*.MP4
+*.WAV
+.env
+.env.*
+.claude/settings.local.*
+/.codex/
+/.idea/
+/.vscode/

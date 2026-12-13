@@ -2,10 +2,9 @@
 """Node 03a — captions as data. words.json + cuts.json → captions.json (timeline times).
 
 Groups words into single-line captions (min..max words, ≤ width ceiling, never ending on a glue
-word), remaps every time through the EDL. No word is accented unless the editor names it in
-captions.overrides.json {"accents": {"word": "hot"}}. The agent may edit captions.json — text,
-grouping, accent — before build-captions.py runs; edits survive because the builder reads this
-file, not the transcript.
+word), remaps every time through the EDL. Every editing decision comes from captions.overrides.json and
+survives a re-run: "accents" and "keywords" (emphasis), "respell" (what a misheard or oddly split word should read),
+"lines" (a phrase that stands as its own caption). Do not hand-edit captions.json: any upstream re-run rewrites it.
 
 Usage: python workflows/plan-captions.py <job>
 """
@@ -42,7 +41,8 @@ GLUE = {"a", "an", "the", "to", "of", "in", "on", "at", "for", "and", "or", "but
 GOOD = {"good", "best", "works", "viral", "win", "won", "achieved", "golden", "free", "easy", "monetize", "profit"}
 BAD = {"no", "not", "never", "sucked", "waste", "wrong", "worst", "fail", "failed", "lost", "zero", "nothing", "none"}
 REAL = {"a", "i", "o", "ok", "so", "to", "do", "no", "go", "up", "us", "it", "is", "at", "in", "on", "of", "or",
-        "my", "me", "we", "he", "by", "am", "an", "as", "be", "if", "hi"}
+        "my", "me", "we", "he", "by", "am", "an", "as", "be", "if", "hi",
+        "ai", "ui", "ux", "tv", "pc", "dm", "ig", "yt"}   # preserve common short acronyms
 
 
 def low_all(g):
@@ -133,16 +133,66 @@ while i < len(tw):
         i += 1
 tw = out_w
 
+# 2c. the editor's fixes to what the captions say and where they break, from captions.overrides.json so they survive
+#     every re-run.
+#       "respell": {"cloud": "Claude", "B roll": "B-roll", "comment edit": "comment \"EDIT\""}
+#           a phrase as heard → what the caption shows. Same word count: word for word, timings kept. Otherwise the
+#           phrase becomes one token spanning its words ("B roll" → "B-roll").
+#       "lines": ["the text", "B-roll one", "first"]
+#           each phrase (as shown, after respell) stands as its own caption: a break before it, a break after it, never
+#           split or merged — a list numeral alone on screen, a name kept whole.
+ov = job.read_json("captions.overrides.json") if job.p("captions.overrides.json").exists() else {}
+_bare = lambda t: t.lower().strip(".,!?’'\"“”")
+
+
+def _find(phrase):
+    """Every start index where the phrase is said, matched on bare lowercase words."""
+    want_p = [_bare(t) for t in phrase.split()]
+    have = [_bare(x["w"]) for x in tw]
+    return [k for k in range(len(have) - len(want_p) + 1) if have[k:k + len(want_p)] == want_p], len(want_p)
+
+
+unmatched = []
+for heard, shown in sorted(ov.get("respell", {}).items(), key=lambda kv: -len(kv[0].split())):
+    hits, n = _find(heard)
+    if not hits:
+        unmatched.append(f"respell '{heard}'")
+    new = shown.split()
+    for k in reversed(hits):
+        if len(new) == n:
+            for x, t in zip(tw[k:k + n], new):
+                x["w"] = t
+        else:
+            tw[k:k + n] = [{**tw[k], "w": shown, "e": tw[k + n - 1]["e"], "end_punct": tw[k + n - 1].get("end_punct", "")}]
+for phrase in ov.get("lines", []):
+    hits, n = _find(phrase)
+    if not hits:
+        unmatched.append(f"line '{phrase}'")
+    for k in hits:
+        for x in tw[k:k + n]:
+            x["_lock"] = (k, n)
+if unmatched:   # a typo here would silently do nothing, and the caption would ship wrong
+    print("plan-captions: FAIL — captions.overrides.json names words the cut does not say: " + "; ".join(unmatched))
+    sys.exit(1)
+
 # 3. greedy single-line grouping; never cross a sentence end; never end on glue
 groups, cur = [], []
 
 
 def emit():
     if cur:
-        groups.append({"words": [dict(x) for x in cur], "s": cur[0]["s"], "e": cur[-1]["e"]})
+        groups.append({"words": [dict(x) for x in cur], "s": cur[0]["s"], "e": cur[-1]["e"],
+                       "lock": any(x.get("_lock") for x in cur)})
 
 
-for wd in tw:
+for n_wd, wd in enumerate(tw):
+    lock, prev_lock = wd.get("_lock"), (tw[n_wd - 1].get("_lock") if n_wd else None)
+    if lock != prev_lock:          # an editor's line starts or ends here
+        emit()
+        cur = []
+    if lock:
+        cur.append(wd)
+        continue
     trial = cur + [wd]
     if cur and not fits([x["w"] for x in trial]):
         held = []
@@ -161,11 +211,12 @@ emit()
 i = 0
 while i < len(groups):
     g = groups[i]
-    if len(g["words"]) > 1 or g["e"] - g["s"] >= 0.7:
+    if len(g["words"]) > 1 or g["e"] - g["s"] >= 0.7 or g.get("lock"):
         i += 1
         continue
     nxt = groups[i + 1] if i + 1 < len(groups) else None
     prv = groups[i - 1] if i > 0 else None
+    nxt, prv = (None if nxt and nxt.get("lock") else nxt), (None if prv and prv.get("lock") else prv)
     ends = lambda grp: (grp["words"][-1].get("end_punct") or " ")[0] in ".!?"
     # never glue across a sentence end: a sentence's last word joins its own sentence
     if ends(g) and prv and not ends(prv) and fits([x["w"] for x in prv["words"] + g["words"]]):
@@ -260,7 +311,6 @@ for i, g in enumerate(groups):
 # 7. the agent's accent picks survive a re-run: captions.overrides.json {"accents": {"Muse": "hot", "insane": "hot", …}}
 #    replaces the lexicon's picks — a group gets the first listed word it contains, never two accented groups in a row.
 #    (Re-running from the rough cut re-planned captions.json and silently dropped hand-set accents — 9278.)
-ov = job.read_json("captions.overrides.json") if job.p("captions.overrides.json").exists() else {}
 if ov.get("accents"):
     want = {w.lower(): c for w, c in ov["accents"].items()}
     last_accented = -2
@@ -273,15 +323,16 @@ if ov.get("accents"):
 # keywords: {"keywords": {"profile picture": "cyan"}} — the whole group that says the phrase is set as a keyword (the
 # accent face, caps, in that colour), the way the reference reels set "PROFILE PICTURE" or "BLEW UP".
 # a token can hold two words ("comment green" — WhisperX merged them in 9280-v2): match word by word
-flat = [(gi, t.strip(".,!?’'")) for gi, g in enumerate(groups) for x in g["words"] for t in x["w"].lower().split()]
+flat = [(gi, _bare(t)) for gi, g in enumerate(groups) for x in g["words"] for t in x["w"].lower().split()]
 for phrase, cls in ov.get("keywords", {}).items():
-    p = [w.strip(".,!?’'") for w in phrase.lower().split()]
+    p = [_bare(w) for w in phrase.split()]
     for k in range(len(flat) - len(p) + 1):
         if [w for _, w in flat[k:k + len(p)]] == p:   # every group the phrase runs through, wherever it is said
             for gi in {gi for gi, _ in flat[k:k + len(p)]}:
                 groups[gi]["keyword"] = cls
 
 for g in groups:
+    g.pop("lock", None)
     g["words"] = [{"w": x["w"], "s": x["s"], "e": x["e"], "end_punct": x.get("end_punct", "")} for x in g["words"]]
 
 # speech starts on frame 1 in every sample and so does the hook caption: no empty first frames before the first word

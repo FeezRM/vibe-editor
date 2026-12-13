@@ -42,6 +42,18 @@ duration = float(job.state["source_duration_s"])
 words = job.read_json("transcript", "words.json")
 overrides = job.read_json("cuts.overrides.json") if job.p("cuts.overrides.json").exists() else {}
 vetoed = set(overrides.get("keep_ids", []))
+# an editor's keep may name speech the transcript missed: {"in", "out", "words": "tap in"}. ASR may drop a short CTA
+# (0.5 s, under fill_gaps' speech floor) and stretched a neighbour over a retake, so every rule read real lines as
+# silence and the word-less piece was dropped. The words are spread over the range; edges still snap to the voice.
+for n_kw, f in enumerate(overrides.get("keep", [])):
+    said = str(f.get("words") or "").split()
+    lo, hi = float(f["in"]), float(f["out"])
+    if said and not any(w["s"] < hi and w["e"] > lo for w in words):
+        step = (hi - lo) / len(said)
+        words += [{"w": t, "s": round(lo + i * step, 3), "e": round(lo + (i + 1) * step, 3), "score": 1.0, "editor": True,
+                   "seg": -1 - n_kw, "end_punct": "." if i == len(said) - 1 else "", "interp": False}
+                  for i, t in enumerate(said)]
+words.sort(key=lambda w: w["s"])
 
 fillers = set(cfg["fillers"])
 keep_tics = set(cfg["keep_tics"])
@@ -264,27 +276,48 @@ if wav.exists():
     from _audio import HOP, Envelope
     env = Envelope(wav, words, cfg["edge_rel_db"])
     win = cfg["edge_search_s"]
+    # an editor's {"keep": [...]} range is never split by the pause passes below either: a 40 ms cut in the stop closure
+    # can cause a one-frame picture stutter mid-phrase.
+    kept_ranges = [(float(f["in"]), float(f["out"])) for f in overrides.get("keep", [])]
+
+    def protected(a, b):   # the cut lies inside a kept range (a range that only touches a pause does not keep the pause)
+        return any(lo - 0.01 <= a and b <= hi + 0.01 for lo, hi in kept_ranges)
+
     # 7a. silences the transcript hid (a word stretched across a pause) are dead air like any other
     split = []
     for k in keep:
         cur = k["in"]
         for qa, qb in env.quiet_runs(k["in"] + 0.05, k["out"] - 0.05, cfg["min_gap_s"]):
+            if protected(qa, qb):
+                continue
             split.append({"in": cur, "out": qa + cfg["tail_s"]})
             cur = qb - cfg["lead_s"]
         split.append({"in": cur, "out": k["out"]})
     keep = drop_slivers(split)
     # 7b. snap each edge to the voice: in = onset − lead_s, out = offset + tail_s, never reaching into a removed word
+    #     nor back into a range the editor removed ({"remove": …}): when the transcript stretched one word over a false
+    #     start and its retake, the word straddles the editor's edge and its
+    #     timestamp would pull the edge back over the false start. The editor's edge is the anchor then.
+    review = [(float(r["in"]), float(r["out"])) for r in overrides.get("remove", [])]
     for n, k in enumerate(keep):
         inside = [w for w in words if w["s"] < k["out"] and w["e"] > k["in"]]
         w0, wl = inside[0], inside[-1]
         before = [w for w in words if w["e"] <= w0["s"] and w["s"] < k["in"]]
         after = [w for w in words if w["s"] >= wl["e"] and w["e"] > k["out"]]
         lo = max(w0["s"] - win, before[-1]["e"] + 0.02 if before else 0.0, keep[n - 1]["out"] if n else 0.0)
-        on = env.onset(lo, w0["s"] + win / 2)
-        k["in"] = max(lo, on - cfg["lead_s"]) if on is not None else env.quietest(max(lo, w0["s"] - 0.15), w0["s"] + 0.05)
+        s0 = w0["s"]
+        wall = max((b for a, b in review if a < k["in"] + 1e-3 and b <= k["in"] + 1e-3 and b > lo), default=None)
+        if wall is not None:
+            lo, s0 = wall, max(s0, wall)
+        on = env.onset(lo, s0 + win / 2)
+        k["in"] = max(lo, on - cfg["lead_s"]) if on is not None else env.quietest(max(lo, s0 - 0.15), s0 + 0.05)
         hi = min(wl["e"] + win, after[0]["s"] - 0.02 if after else duration)
-        off = env.offset(max(wl["s"], wl["e"] - 0.15), hi)
-        k["out"] = min(hi, off + cfg["tail_s"]) if off is not None else env.quietest(max(wl["e"] - 0.05, wl["s"]), hi)
+        el = wl["e"]
+        wall = min((a for a, b in review if b > k["out"] - 1e-3 and a >= k["out"] - 1e-3 and a < hi), default=None)
+        if wall is not None:
+            hi, el = wall, min(el, wall)
+        off = env.offset(max(wl["s"], el - 0.15), hi)
+        k["out"] = min(hi, off + cfg["tail_s"]) if off is not None else env.quietest(max(el - 0.05, wl["s"]), hi)
         k["in"], k["out"] = round(k["in"], 3), round(k["out"], 3)
     keep = drop_slivers(keep)
     # 7c. every breath between words goes, not only the ≥ min_gap_s ones: a pause the voice drops pause_rel_db under
@@ -335,6 +368,9 @@ if wav.exists():
                 j = e
                 continue
             boundary = any(p["e"] <= qb + 0.08 and w["s"] >= qa - 0.08 for p, w in zip(inside, inside[1:]))
+            if protected(cut_in, cut_out):
+                j = e
+                continue
             if (boundary or (e - j) * HOP > cfg.get("closure_max_s", 0.15)) and cut_out > cut_in \
                     and cut_in - cur >= pmin and k["out"] - cut_out >= pmin:
                 tight.append(dict(k, **{"in": cur, "out": round(cut_in, 3)}))
@@ -370,6 +406,22 @@ if wav.exists():
                 if (abs(k["in"] - lo) <= 0.12 or prv < lo < k["in"] or k["in"] < lo < k["in"] + 0.3) and (n == 0 or lo > keep[n - 1]["out"]):
                     k["in"] = round(lo, 3)
                     k.setdefault("exact", []).append("in")
+    # two clips whose gap lies inside an editor's keep range are one clip: the edge snap can still leave a sliver gap
+    # where the transcript stretched a word over a pause.
+    merged_keep = []
+    for k in keep:
+        prev = merged_keep[-1] if merged_keep else None
+        if prev is not None and any(lo <= prev["out"] and k["in"] <= hi for lo, hi in kept_ranges) \
+                and k["in"] - prev["out"] < 0.15:
+            prev["out"] = k["out"]
+            ex = [s for s in prev.get("exact", []) if s == "in"] + [s for s in k.get("exact", []) if s == "out"]
+            if ex:
+                prev["exact"] = ex
+            else:
+                prev.pop("exact", None)
+            continue
+        merged_keep.append(k)
+    keep = merged_keep
     # every clip a whole number of frames (the lane cuts by frame count), so the EDL's timeline IS the spine's: an
     # unquantised 34-clip cut drifted 0.17 s and every offset-based check read the wrong frames (9287)
     for n, k in enumerate(keep):
