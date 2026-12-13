@@ -117,6 +117,16 @@ class Plan(unittest.TestCase):
 
 
 class Export(unittest.TestCase):
+    def test_repeat_demo_uses_a_new_folder(self):
+        sys.path.insert(0, str(ROOT))
+        from vibe import next_demo
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            self.assertEqual(next_demo(root).name, "vibe-demo")
+            (root/"vibe-demo").mkdir()
+            (root/"vibe-demo-2").mkdir()
+            self.assertEqual(next_demo(root).name, "vibe-demo-3")
+
     def test_real_export_and_audio_mismatch(self):
         with tempfile.TemporaryDirectory() as folder:
             job = Path(folder)/"demo"

@@ -13,7 +13,7 @@ MODEL_SHA = "8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4"
 
 def detector():
     if not MODEL.is_file() or hashlib.sha256(MODEL.read_bytes()).hexdigest() != MODEL_SHA:
-        raise ValueError("Missing or invalid YuNet weights. Run python vibe.py doctor --fetch-model")
+        raise ValueError("Missing or invalid YuNet weights. Run uv run vibe.py doctor --fetch-model")
     return cv2.FaceDetectorYN.create(str(MODEL), "", (432, 768), .72, .3, 200)
 
 

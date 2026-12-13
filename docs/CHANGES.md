@@ -1,5 +1,9 @@
 # Portable reel release
 
+## Getting started
+
+Run `uv run vibe.py demo` to generate and render a four-second sunset locally. Repeat runs use new folders. The [setup guide](SETUP.md) covers the locked environment, manual installation, the `new` command, optional speech packages and common errors. GitHub Actions tests the renderer on Linux, macOS and Windows.
+
 ## Eight first-party editing skills
 
 | Skill | Editing decisions and handoff |

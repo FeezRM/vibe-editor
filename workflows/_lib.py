@@ -14,6 +14,26 @@ import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
+
+
+def configure_media_tools():
+    """Use the pinned executables in uv installs, or the system pair in manual installs."""
+    try:
+        import ffmpeg_binaries as tools
+    except ModuleNotFoundError as exc:
+        if exc.name != "ffmpeg_binaries":
+            raise
+        return
+    # Avoid the package's on-demand downloader on platforms without a binary wheel.
+    if tools.FFMPEG_FOLDER and tools.FFPROBE_PATH:
+        folder = str(tools.FFMPEG_FOLDER)
+        path = os.environ.get("PATH", "")
+        if path.split(os.pathsep)[0] != folder:
+            os.environ["PATH"] = folder + os.pathsep + path
+
+
+configure_media_tools()
+
 NODE_ORDER = ["intake", "transcript", "rough_cut", "captions", "graphics", "audio", "pacing", "export"]
 
 

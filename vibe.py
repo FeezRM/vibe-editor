@@ -11,6 +11,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT/"workflows"))
+import _lib  # Configure the packaged FFmpeg pair before invoking any subprocess.
 
 
 def doctor(fetch):
@@ -24,7 +25,7 @@ def doctor(fetch):
     import scipy.signal
     face(DEFAULT_FONT, 88)
     print("Renderer ready. Python", sys.version.split()[0], "FFmpeg, FFprobe, libx264, fonts and imports OK.")
-    if fetch:
+    if fetch and not installed_detector(MODEL, MODEL_SHA):
         import hashlib
         import urllib.request
         url = "https://media.githubusercontent.com/media/opencv/opencv_zoo/main/models/face_detection_yunet/"+MODEL.name
@@ -41,14 +42,19 @@ def doctor(fetch):
         detector()
         print("Tracked camera ready.")
     else:
-        print("Locked camera only. For tracking run python vibe.py doctor --fetch-model")
+        print("Locked camera only. For tracking run uv run vibe.py doctor --fetch-model")
     print("WhisperX package:", "found" if importlib.util.find_spec("whisperx") else
-          "optional, install requirements-transcribe.txt for raw footage")
+          "optional. For raw footage run uv run --extra speech vibe.py doctor --fetch-model")
+
+
+def installed_detector(path, digest):
+    import hashlib
+    return path.is_file() and hashlib.sha256(path.read_bytes()).hexdigest() == digest
 
 
 def prepare(job, rough, refresh):
     if not importlib.util.find_spec("whisperx") or not importlib.util.find_spec("faster_whisper"):
-        raise ValueError("Activate .venv-whisperx and install requirements-transcribe.txt first")
+        raise ValueError("Run uv run --extra speech vibe.py prepare JOB or install requirements-transcribe.txt")
     def run(node, *flags):
         path = ROOT/("lanes/ffmpeg" if node == "assemble" else "workflows")/(node+".py")
         sp.run([sys.executable, str(path), str(job), *flags], check=True, cwd=ROOT,
@@ -69,17 +75,25 @@ def prepare(job, rough, refresh):
     print("Review cut-script.md and edit", from_cut(job))
 
 
+def next_demo(root):
+    job = root/"vibe-demo"
+    n = 1
+    while job.exists():
+        n += 1
+        job = root/f"vibe-demo-{n}"
+    return job
+
+
 def demo(job):
     from _polish import write
+    from _demo import make_source
     job.mkdir(parents=True, exist_ok=False)
-    sp.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc2=size=360x640:rate=24",
-            "-f", "lavfi", "-i", "aevalsrc=0.1*sin(2*PI*(180+30*t)*t):s=48000",
-            "-t", "4", "-c:v", "libx264", "-c:a", "aac", str(job/"demo.mp4")], check=True)
+    make_source(job/"demo.mp4")
     plan = dict(version=1, source="demo.mp4", fps=24, camera="locked", shots=[[0, 48], [2, 48]],
-                captions=[[0, "Start here", False], [24, "One baseline", True],
-                          [48, "Same position", False], [72, "New example", True]],
-                panels=[dict(kind="card", start=0, end=48, title="Layout test",
-                             focus="Fixed window", lines=["Watch the edges."]),
+                captions=[[0, "Look closer.", False], [24, "Three layers.", True],
+                          [48, "One slow", False], [72, "camera move.", True]],
+                panels=[dict(kind="card", start=0, end=48, title="01   /   PARALLAX",
+                             focus="A sense of depth", lines=["Near hills move faster.", "Far hills drift."]),
                         dict(kind="video", start=48, end=96, file="demo.mp4", offset=1, fit="cover")])
     write(job/"vibe.json", plan)
 
@@ -89,7 +103,10 @@ def main():
     sub = cli.add_subparsers(dest="action", required=True)
     sub.add_parser("doctor", help="Check prerequisites").add_argument("--fetch-model", action="store_true")
     sub.add_parser("demo", help="Create and render a synthetic project").add_argument(
-        "job", type=Path, nargs="?", default=ROOT/"projects/vibe-demo")
+        "job", type=Path, nargs="?")
+    intake = sub.add_parser("new", help="Copy a source video into a new project")
+    intake.add_argument("source", type=Path)
+    intake.add_argument("--slug", required=True, help="Short folder name under projects/")
     for name, help_text in [("prepare", "Raw job to reviewed cut and caption draft"),
                             ("plan", "Import cuts.json and captions.json"),
                             ("check", "Validate vibe.json and its assets"),
@@ -104,7 +121,12 @@ def main():
     args = cli.parse_args()
     if args.action == "doctor":
         return doctor(args.fetch_model)
-    job = args.job.resolve()
+    if args.action == "new":
+        sp.run([sys.executable, "-X", "utf8", str(ROOT/"workflows/new-job.py"),
+                str(args.source.resolve()), "--slug", args.slug], check=True)
+        print(f"Next: uv run --extra speech vibe.py prepare projects/{args.slug} --rough-only")
+        return
+    job = (args.job or next_demo(ROOT/"projects")).resolve()
     if args.action == "prepare":
         return prepare(job, args.rough_only, args.refresh)
     from _polish import from_cut, read, render, validate
@@ -119,12 +141,16 @@ def main():
         print(total, "frames,", font.name, size, "px. Review warnings:", warnings)
         return
     print("Play and review:", render(job, plan, getattr(args, "name", "demo")))
+    if args.action == "demo":
+        print("Try changing the captions in", job/"vibe.json")
+        folder = job.relative_to(ROOT).as_posix() if job.is_relative_to(ROOT) else job.as_posix()
+        print(f'Run: uv run vibe.py render "{folder}" --name remix')
 
 
 if __name__ == "__main__":
     try:
         main()
     except ModuleNotFoundError as e:
-        sys.exit(f"{e}. Activate Python 3.11 and install requirements.txt")
+        sys.exit(f"{e}. Try uv run vibe.py doctor or install requirements.txt with Python 3.11")
     except (ValueError, RuntimeError, OSError, KeyError, TypeError, IndexError, sp.CalledProcessError) as e:
         sys.exit(f"vibe: {e}")

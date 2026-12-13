@@ -26,7 +26,7 @@ def check():
         blob = git("show", ":"+name)
         if (private.search(name) or Path(name).suffix.lower() not in
                 {".py", ".md", ".txt", ".json", ".sh", ".yml", ".yaml", ".mjs", ".ps1", ".toml"}
-                and name not in {".gitignore", ".gitattributes", "LICENSE"}
+                and name not in {".gitignore", ".gitattributes", "LICENSE", "uv.lock", "docs/assets/cover.svg"}
                 or len(blob) > 500000 or b"\0" in blob):
             issues.append(f"{name} — unexpected file type, size or private location")
             continue

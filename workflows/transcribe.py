@@ -17,6 +17,7 @@ caption after them ran 1 s early). The spine's audio is exactly what the viewer 
 Usage: python workflows/transcribe.py <job> [--engine whisperx|hyperframes] [--model large-v3] [--spine]
 """
 import argparse
+import importlib.util
 import json
 import re
 import shutil
@@ -63,10 +64,11 @@ if r.returncode != 0:
 
 def run_whisperx(model_name: str, src: Path = None) -> dict:
     src = src or wav
-    py = next((c for c in (REPO / ".venv-whisperx" / "bin" / "python",
-                           REPO / ".venv-whisperx" / "Scripts" / "python.exe") if c.exists()), None)
+    py = sys.executable if importlib.util.find_spec("whisperx") else next(
+        (c for c in (REPO / ".venv-whisperx" / "bin" / "python",
+                     REPO / ".venv-whisperx" / "Scripts" / "python.exe") if c.exists()), None)
     if py is None:
-        die("WhisperX venv missing: uv venv --python 3.11 .venv-whisperx && uv pip install --python .venv-whisperx/bin/python whisperx")
+        die("WhisperX missing. Run uv sync --extra speech or install requirements-transcribe.txt")
     wxdir = tdir / ("wx" if src == wav else f"wx-{src.stem}")
     shutil.rmtree(wxdir, ignore_errors=True)
     # _wx_spell.py = the WhisperX CLI with digits spelled out before alignment (wav2vec2 cannot time "30%")

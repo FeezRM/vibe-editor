@@ -1,0 +1,35 @@
+name: Bug report
+description: Report an installation, editing or rendering problem.
+title: "[Bug] "
+body:
+  - type: markdown
+    attributes:
+      value: Please remove personal paths, tokens and transcripts. Do not upload private footage.
+  - type: input
+    id: platform
+    attributes:
+      label: Operating system and setup
+      placeholder: Windows 11, uv or manual Python 3.11
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: How do we reproduce this?
+      description: Include the command and tell us whether the built-in demo works.
+      placeholder: uv run vibe.py demo
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: What did you expect and what happened?
+      description: For timing issues include the frame or timestamp.
+    validations:
+      required: true
+  - type: textarea
+    id: doctor
+    attributes:
+      label: Redacted output
+      description: Paste relevant errors and the output of uv run vibe.py doctor.
+      render: text

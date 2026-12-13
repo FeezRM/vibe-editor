@@ -1,0 +1,18 @@
+name: Feature request
+description: Suggest an improvement to the editing workflow.
+title: "[Feature] "
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What edit are you trying to make?
+      description: Describe the limitation using a generic example. Keep private footage and project details local.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would help?
+      description: A sample command, timeline or expected output can help explain the change.
+    validations:
+      required: true

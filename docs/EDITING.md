@@ -1,6 +1,6 @@
 # Portable reel workflow
 
-Run commands from the repo root in the environment described in [setup](../README.md). Substitute the project directory for JOB, e.g. `projects/first-reel`. Read the brief before applying this profile. Preserve any requested format or approved choices.
+Run commands from the repo root. With [uv setup](SETUP.md), replace `python` in the commands below with `uv run --extra speech python` for transcription or preparation, and `uv run python` for everything else. For manual setup, activate the Python environment first. Substitute the project directory for JOB, e.g. `projects/first-reel`. Read the brief and preserve requested formats and approved choices.
 
 ## Cut
 

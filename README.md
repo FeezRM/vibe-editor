@@ -1,65 +1,88 @@
-# vibe-editor
+<p align="center">
+  <img src="docs/assets/cover.svg" width="100%" alt="Vibe Editor — turn raw takes into vertical reels">
+</p>
 
-Turn a speaking take into a 1080 × 1920 reel. The editor chooses the takes, proof and timing. A local renderer reads one versioned plan for the camera, captions, examples and sound. Use Claude Code, Codex, another agent, or edit the JSON directly.
+<p align="center">
+  <a href="https://github.com/FeezRM/vibe-editor/actions/workflows/test.yml"><img alt="Tests" src="https://github.com/FeezRM/vibe-editor/actions/workflows/test.yml/badge.svg?branch=main"></a>
+  <a href="pyproject.toml"><img alt="Python 3.11" src="https://img.shields.io/badge/Python-3.11-9985ff?style=flat-square&amp;labelColor=262536"></a>
+  <a href="LICENSE"><img alt="License GPL v3" src="https://img.shields.io/badge/License-GPLv3-d6fa70?style=flat-square&amp;labelColor=262536"></a>
+</p>
 
-## Try it without footage
+<p align="center">
+  <b><a href="#quickstart">Quickstart</a></b> &nbsp; · &nbsp;
+  <a href="#edit-your-first-reel">First reel</a> &nbsp; · &nbsp;
+  <a href="docs/EDITING.md">Editing guide</a> &nbsp; · &nbsp;
+  <a href="docs/SETUP.md">Setup help</a> &nbsp; · &nbsp;
+  <a href="CONTRIBUTING.md">Contribute</a>
+</p>
 
-Start in the repository root with Python 3.11 and FFmpeg plus FFprobe on PATH. FFmpeg must include libx264. Create the environment using one of these commands.
+**Vibe Editor** is a local video editor for talking-head reels. Give Claude Code or Codex a recording and a brief, or edit the timeline yourself in `vibe.json`. Each render gives you a 1080 × 1920 MP4, the exact edit plan, and a quality report.
 
-**PowerShell**
+## Quickstart
 
-```powershell
-py -3.11 -m venv .venv-whisperx
-.\.venv-whisperx\Scripts\Activate.ps1
-```
-
-**macOS or Linux**
-
-```sh
-python3.11 -m venv .venv-whisperx
-source .venv-whisperx/bin/activate
-```
-
-**Then on either platform**
-
-```sh
-python -m pip install -r requirements.txt
-python vibe.py doctor
-python vibe.py demo
-```
-
-The demo creates `projects/vibe-demo/vibe.json`, a moving test pattern with a synthetic tone, and [a four-second export](projects/vibe-demo/variants/demo/vibe-demo.demo.mp4). A second run needs a new location, e.g. `python vibe.py demo projects/another-demo`. All programme files stay local. The synthetic test needs no downloads after installation.
-
-## Edit a speaking take
+Install [uv](https://docs.astral.sh/uv/getting-started/installation/), then run these commands in PowerShell or a terminal.
 
 ```sh
-python -m pip install -r requirements-transcribe.txt
-python vibe.py doctor --fetch-model
-python -X utf8 workflows/new-job.py "input.mov" --slug first-reel
-python vibe.py prepare projects/first-reel --rough-only
+git clone https://github.com/FeezRM/vibe-editor.git
+cd vibe-editor
+uv run vibe.py demo
 ```
 
-The camera uses [OpenCV YuNet](https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet). The download is checksum-verified. English speech recognition runs locally on CPU with WhisperX and faster-whisper. Allow time, disk space and internet for first-use model downloads. For a hand-authored plan, only tracking needs the detector. The included [TikTok Sans face](presets/vertical/default/fonts/OFL-TikTokSans.txt) avoids machine-specific font lookup.
+**No footage, AI account, or API key required.** The first run sets up Python and the rendering tools, then generates a four-second animated sunset. Open the MP4 path printed in your terminal.
 
-Read the proposed takes in `review/takes.md`, listen to the source and save necessary edits in the job. Continue with the [editing guide](docs/EDITING.md).
+<details>
+<summary><b>Prefer a ZIP, need uv, or already have Python?</b></summary>
+
+[Download the source ZIP](https://github.com/FeezRM/vibe-editor/archive/refs/heads/main.zip), extract it, and open a terminal in the folder containing <code>vibe.py</code>. Run <code>uv run vibe.py demo</code>.
+
+See the [platform instructions](docs/SETUP.md) for Windows, macOS, Linux and manual Python setup.
+</details>
+
+<details>
+<summary><b>Make your first change to the demo</b></summary>
+
+Open <code>projects/vibe-demo/vibe.json</code>. Change “Look closer.” to “Watch this.”, save, and run the following command.
 
 ```sh
-python vibe.py prepare projects/first-reel
-# Review cut-script.md and edit projects/first-reel/vibe.json here.
-python vibe.py check projects/first-reel
-python vibe.py render projects/first-reel --name v1
+uv run vibe.py render projects/vibe-demo --name remix
 ```
 
-Each successful render creates a movie, exact plan and review report under `projects/first-reel/variants/v1/`. Watch the result with sound. For revisions keep the prior version and choose a new name. A previously reviewed `cuts.json` and `captions.json` can be imported with `python vibe.py plan projects/first-reel`.
+Compare the two movies under <code>projects/vibe-demo/variants/</code>. Each variant keeps its own copy of the plan.
+</details>
 
-## Give this to Sonnet or another editor
+## Edit your first reel
 
-> Read docs/EDITING.md and ig-reel. Edit projects/first-reel using the portable workflow. Review the takes, use local evidence on the spoken cues, keep one typeface and a stationary panel, and reserve gentle pushes for key reveals. Render a fresh variant, inspect the report, play the actual movie with audio if possible, and provide the file and any limitations.
+Start with a portrait recording of one person speaking English. The first command installs the optional speech tools and downloads the face tracker. Speech models download on first use and can take several GB. Replace `input.mov` with your video path.
 
-[Claude instructions](CLAUDE.md) and [other agent instructions](AGENTS.md) use the same eight skills. Saving the same plan and assets locks the timing and layout. Different editors can still pick different takes or visuals. Keep a private copy of the working project including the input media. A JSON snapshot alone cannot restore missing files.
+```sh
+uv run --extra speech vibe.py doctor --fetch-model
+uv run vibe.py new "input.mov" --slug first-reel
+```
 
-## Other workflows and maintenance
+**With an agent** — open this folder in Claude Code or Codex and paste the following prompt.
 
-The [classic lanes](LANES.md) remain available through `run.sh` for legacy compositions, HyperFrames and Premiere. Those use separate dependencies and settings. The portable workflow does not require a brand scaffold, npm, Adobe or a sample reel library. It targets a single speaking subject in portrait, SDR, with English speech for automatic transcription.
+> Edit `projects/first-reel` with the ig-reel skill. Use `uv run --extra speech` for the Python commands. Review retakes and preserve the speaker’s meaning. Add short captions and gentle camera moves. Use only supplied visuals for evidence. Render v1, review the export with sound if possible, and give me the MP4 path and any remaining concerns.
 
-See [what changed and how to test](docs/CHANGES.md). Keep original footage, local corrections, credentials, model weights, licensed fonts and exports outside the tracked tree. Share the tool separately from your jobs.
+**By hand** — follow the [first edit walkthrough](docs/SETUP.md#make-a-cut) to review takes, refine the plan and render.
+
+## What you can control
+
+| Step | What happens |
+| --- | --- |
+| **Cut** | Local transcription proposes a rough cut. Review repeated lines and protect words at the edges. |
+| **Frame** | Smooth tracking follows the speaker. Choose a few words where a slow push should land. |
+| **Caption** | Timed phrases share one font, size and baseline. Highlight the words that matter. |
+| **Illustrate** | Switch between clips, screenshots and short instruction cards in a fixed window. |
+| **Mix** | Keep an approved mix or add a music bed that ducks under speech. |
+| **Review** | Check the exported frames, subtitle visibility, voice alignment, loudness and tracking before delivery. |
+
+The renderer and speech recognition run locally. If you use a hosted agent, check what files it can access before sharing footage. Keep projects, recordings, transcripts and private fonts out of Git.
+
+## Explore
+
+- [Edit plan reference](docs/EDITING.md) · Timing, camera, captions, panels and audio
+- [Eight editing skills](.claude/skills/ig-reel/SKILL.md) · [Claude instructions](CLAUDE.md) · [Codex instructions](AGENTS.md)
+- [Classic workflows](LANES.md) · Premiere Pro, HyperFrames and existing projects
+- [Changes](docs/CHANGES.md) · [Report a bug](https://github.com/FeezRM/vibe-editor/issues/new/choose) · [GPLv3](LICENSE)
+
+Built with [FFmpeg](https://ffmpeg.org/), [OpenCV](https://opencv.org/), [WhisperX](https://github.com/m-bain/whisperX) and [TikTok Sans](presets/vertical/default/fonts/OFL-TikTokSans.txt).

@@ -26,8 +26,11 @@ if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}", a.slug):
     die("Use a simple project slug with letters, digits, underscores or hyphens.")
 
 src = Path(a.source).expanduser().resolve()
-if not src.exists():
+if not src.is_file():
     die(f"source not found: {src}")
+info = ffprobe(src)
+if not info["width"] or not info["has_audio"]:
+    die("source needs both video and audio for transcription")
 job = REPO / "projects" / a.slug
 if job.exists() and not a.force:
     die(f"job exists: {job} (use --force to recreate RUN.md; raw/ is kept)")
@@ -37,9 +40,8 @@ for d in ("raw", "transcript", "compositions", "renders", "assets", "audio", "pr
 dst = job / "raw" / src.name
 if not dst.exists():
     shutil.copy2(src, dst)
-info = ffprobe(dst)
-if not info["has_audio"]:
-    die("source has no audio track — nothing to transcribe")
+if a.force:
+    info = ffprobe(dst)
 fmt = "vertical" if info["height"] > info["width"] else "horizontal"
 numbers = load_numbers(a.preset)
 
