@@ -18,6 +18,12 @@
 
 **Vibe Editor** is a local video editor for talking-head reels. Give Claude Code or Codex a recording and a brief, or edit the timeline yourself in `vibe.json`. Each render gives you a 1080 × 1920 MP4, the exact edit plan, and a quality report.
 
+<p align="center">
+  <img src="docs/assets/demo.gif" width="612" alt="The same sunset before and after editing. The edited reel adds timed captions and a card that fades into a close-up of the moving hills.">
+  <br>
+  <sub>Four seconds from the built-in demo · Original on the left, Vibe Editor export on the right</sub>
+</p>
+
 ## Quickstart
 
 Install [uv](https://docs.astral.sh/uv/getting-started/installation/), then run these commands in PowerShell or a terminal.
