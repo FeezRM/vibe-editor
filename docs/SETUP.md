@@ -12,13 +12,15 @@ The simplest path uses [uv](https://docs.astral.sh/uv/getting-started/installati
 | macOS with Homebrew | `brew install uv` |
 | Linux or other package managers | [Official uv installers and downloads](https://docs.astral.sh/uv/getting-started/installation/) |
 
+On a Mac with Apple Silicon (M1 or later), also run `brew install ffmpeg`. Other supported systems get FFmpeg automatically.
+
 Run `uv --version`. Then clone the repo or [download the ZIP](https://github.com/FeezRM/vibe-editor/archive/refs/heads/main.zip) and extract it. In the folder containing `vibe.py`, run the demo.
 
 ```sh
 uv run vibe.py demo
 ```
 
-The first run downloads the renderer dependencies. Supported desktop builds get FFmpeg and FFprobe via [ffmpeg-binaries-compat](https://pypi.org/project/ffmpeg-binaries-compat/). No system-wide Python changes or environment activation are needed. Rendering uses your CPU. The demo uses generated artwork and a synthetic tone. Turn down playback volume if necessary.
+The first run downloads the renderer dependencies. Windows, Intel Mac and x86-64 Linux builds get FFmpeg and FFprobe via [ffmpeg-binaries-compat](https://pypi.org/project/ffmpeg-binaries-compat/). Its Mac build is Intel-only, so Apple Silicon uses the FFmpeg on your PATH. No system-wide Python changes or environment activation are needed. Rendering uses your CPU. The demo uses generated artwork and a synthetic tone. Turn down playback volume if necessary.
 
 The first output is `projects/vibe-demo/variants/demo/vibe-demo.demo.mp4`. Subsequent demos use numbered folders. The terminal always prints the actual path. For a quick environment check run `uv run vibe.py doctor`. A locked camera and optional WhisperX are normal for the demo.
 
@@ -61,6 +63,7 @@ The editor reads local footage and writes local output. Optional model setup dow
 | --- | --- |
 | Command not found | Reopen the terminal. Confirm `uv --version` works and the current directory contains `vibe.py`. |
 | Missing FFmpeg, FFprobe or libx264 | Install a [full FFmpeg build](https://ffmpeg.org/download.html) on PATH. For an incompatible packaged build use the manual path below. |
+| `Bad CPU type in executable` on a Mac | An earlier run installed the Intel FFmpeg. Update the repo, run `brew install ffmpeg` and `uv sync`, then try again. |
 | WhisperX is missing | Include `--extra speech` immediately after `uv run` for both preparation commands. |
 | Tracker unavailable | Run `uv run vibe.py doctor --fetch-model`. For a static center crop choose `"camera": "locked"` with `"emphasis": []`. |
 | The cut fails a speech check | Replay the reported time. Protect complete words or remove the abandoned take in the overrides file. Repeat preparation. |

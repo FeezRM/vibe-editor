@@ -28,6 +28,8 @@
 
 Install [uv](https://docs.astral.sh/uv/getting-started/installation/), then run these commands in PowerShell or a terminal.
 
+On a Mac with Apple Silicon (M1 or later), first run `brew install ffmpeg` with [Homebrew](https://brew.sh).
+
 ```sh
 git clone https://github.com/FeezRM/vibe-editor.git
 cd vibe-editor
