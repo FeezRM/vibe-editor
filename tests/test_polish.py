@@ -127,6 +127,14 @@ class Export(unittest.TestCase):
             (root/"vibe-demo-2").mkdir()
             self.assertEqual(next_demo(root).name, "vibe-demo-3")
 
+    def test_missing_ffmpeg_names_the_fix(self):
+        sys.path.insert(0, str(ROOT))
+        from vibe import require_media_tools
+        for platform, fix in (("darwin", "brew install ffmpeg"), ("linux", "add it to PATH")):
+            with patch("vibe.shutil.which", return_value=None), patch("vibe.sys.platform", platform):
+                with self.assertRaisesRegex(ValueError, fix):
+                    require_media_tools()
+
     def test_real_export_and_audio_mismatch(self):
         with tempfile.TemporaryDirectory() as folder:
             job = Path(folder)/"demo"

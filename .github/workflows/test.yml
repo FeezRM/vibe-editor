@@ -26,6 +26,9 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: false
+      - name: Install FFmpeg on Apple Silicon
+        if: runner.os == 'macOS' && runner.arch == 'ARM64'
+        run: brew install ffmpeg
       - name: Check the renderer
         run: uv run --locked vibe.py doctor
       - name: Test the plan, skills and real video export

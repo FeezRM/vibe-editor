@@ -14,10 +14,15 @@ sys.path.insert(0, str(ROOT/"workflows"))
 import _lib  # Configure the packaged FFmpeg pair before invoking any subprocess.
 
 
-def doctor(fetch):
+def require_media_tools():
     for cmd in ("ffmpeg", "ffprobe"):
         if not shutil.which(cmd):
+            if sys.platform == "darwin":
+                raise ValueError(f"{cmd} is missing. Run brew install ffmpeg, then try again.")
             raise ValueError(f"Install {cmd} and add it to PATH")
+
+
+def doctor(fetch):
     if b"libx264 " not in sp.check_output(["ffmpeg", "-hide_banner", "-encoders"]):
         raise ValueError("Install FFmpeg with libx264")
     from _motion import MODEL, MODEL_SHA, detector
@@ -119,6 +124,8 @@ def main():
             cmd.add_argument("--rough-only", action="store_true")
             cmd.add_argument("--refresh", action="store_true", help="Re-transcribe raw after a correction")
     args = cli.parse_args()
+    if args.action != "plan":
+        require_media_tools()
     if args.action == "doctor":
         return doctor(args.fetch_model)
     if args.action == "new":
